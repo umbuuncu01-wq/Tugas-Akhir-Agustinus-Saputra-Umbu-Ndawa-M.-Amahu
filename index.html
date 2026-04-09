@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Smart Pressure Calibrator</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        body, .title, .sub-title, .instruksi-teks, .input-label, .info-box, .info-box p, 
+        .status-value, .choice-desc, .tp-card span, .tp-card div, .loading-indicator,
+        .instruksi-bawah, #judulAlatGS, #judulBesarTS, .refresh-btn, .back-btn-success,
+        .success-card h3, .data-ready-message, label, .form-group label {
+            font-weight: bold;
+            font-style: italic;
+        }
+        input, select, button, .choice-btn, .menu-btn, .control-btn, .back-choice, .refresh-btn, .back-btn-success {
+            font-style: normal !important;
+            font-weight: bold;
+        }
+        :root { --bg: #000; --text: #fff; --accent: #2196f3; --shadow-accent: #1565c0; }
+        body.light { --bg: #f5f5f5; --text: #000; --accent: #1976d2; --shadow-accent: #115293; }
+        body { background: var(--bg); color: var(--text); display: flex; justify-content: center; align-items: flex-start; padding: 10px; transition: 0.3s; min-height: 100%; margin: 0; overflow-y: auto; }
+        .wrapper { width: 100%; max-width: 480px; display: flex; flex-direction: column; align-items: center; position: relative; height: auto; min-height: 100%; margin: 0 auto; }
+        .wrapper.wide { max-width: 100%; }
+        .page { display: none; width: 100%; flex-direction: column; align-items: center; flex-shrink: 0; }
+        .show { display: flex; }
+        .title { text-align: center; margin-bottom: 12px; margin-top: 15px; font-size: 14px; line-height: 1.3; word-break: break-word; width: 100%; }
+        .sub-title { font-size: 18px; color: var(--accent); margin-bottom: 15px; text-transform: uppercase; text-align: center; }
+        .instruksi-teks { text-align: center; margin-bottom: 10px; font-size: 18px; color: var(--accent); text-transform: uppercase; }
+        .input-label { width: 90%; max-width: 300px; text-align: left; font-size: 14px; margin-bottom: 2px; color: var(--text); opacity: 0.9; }
+        .logo { width: 45vw; max-width: 180px; height: auto; margin-bottom: 20px; filter: brightness(1.1) contrast(1.2) drop-shadow(0 0 12px rgba(255,255,255,0.4)); display: block; margin-left: auto; margin-right: auto; }
+        input, select { width: 90%; max-width: 300px; padding: 12px; margin: 0 auto 12px auto; border: none; border-radius: 8px; font-size: 16px; background: #222; color: #fff; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); display: block; }
+        body.light input, body.light select { background: #fff; color: #000; border: 1px solid #ccc; }
+        button, .choice-btn, .menu-btn, .control-btn { cursor: pointer; }
+        button { width: 90%; max-width: 300px; padding: 12px; margin: 4px auto; border: none; border-radius: 8px; font-size: 16px; background: var(--accent); color: #fff; box-shadow: 0 5px 0 var(--shadow-accent); transition: 0.1s; display: block; text-align: center; }
+        button:active, .choice-btn:active, .menu-btn:active, .control-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--shadow-accent); }
+        button.secondary { background: #666; box-shadow: 0 5px 0 #444; }
+        .choice-grid { display: flex; flex-direction: column; gap: 12px; width: 100%; margin: 20px 0 15px 0; align-items: center; }
+        .choice-btn { width: 85%; max-width: 260px; padding: 16px 10px; font-size: 20px; background: var(--accent); box-shadow: 0 7px 0 var(--shadow-accent); text-align: center; border-radius: 20px; cursor: pointer; transition: 0.1s; font-weight: bold; color: #fff; margin: 0 auto; }
+        .choice-desc { font-size: 12px; margin-top: 6px; opacity: 0.8; }
+        .control-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; width: 100%; margin: 20px 0 15px 0; }
+        .control-btn { width: 44%; max-width: 150px; padding: 14px 8px; font-size: 18px; background: var(--accent); box-shadow: 0 6px 0 var(--shadow-accent); text-align: center; border-radius: 14px; cursor: pointer; color: #fff; margin: 0; }
+        .back-choice { background: #ff9800; box-shadow: 0 5px 0 #b26a00; margin-top: 8px; width: 85%; max-width: 240px; padding: 12px; margin-left: auto; margin-right: auto; }
+        .form-container { width: 100%; display: flex; flex-direction: column; align-items: center; padding: 10px 0 20px; }
+        .form-group { width: 90%; max-width: 300px; margin: 0 auto 12px auto; text-align: left; }
+        .form-group label { display: block; font-size: 12px; margin-bottom: 4px; opacity: 0.8; }
+        .form-group input, .form-group select { width: 100%; margin: 0; }
+        .date-wrapper { position: relative; display: flex; align-items: center; gap: 8px; }
+        .date-wrapper input { flex: 1; margin: 0; }
+        .date-picker-btn { background: var(--accent); border: none; border-radius: 8px; padding: 12px; cursor: pointer; font-size: 18px; box-shadow: 0 3px 0 var(--shadow-accent); width: auto; margin: 0; }
+        .date-picker-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow-accent); }
+        .info-box { width: 95%; background: rgba(33,150,243,0.15); border: 2px solid var(--accent); border-radius: 12px; padding: 12px; margin: 15px auto; text-align: center; }
+        .info-box p { margin: 6px 0; font-size: 14px; }
+        .info-box .status-value { color: var(--accent); font-size: 16px; }
+        .top-row { display: flex; gap: 10px; width: 90%; max-width: 300px; margin-bottom: 10px; justify-content: center; }
+        .menu-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; margin-top: 10px; width: 100%; }
+        .btn-container { display: flex; flex-direction: column; align-items: center; width: 45%; max-width: 150px; }
+        .arrow-down { width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 15px solid var(--accent); margin-bottom: 8px; animation: bounce 0.6s infinite alternate; }
+        @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(8px); } }
+        .menu-btn { background: var(--accent); padding: 12px 10px; border-radius: 8px; width: 100%; text-align: center; color: #fff; box-shadow: 0 5px 0 var(--shadow-accent); font-size: 14px; cursor: pointer; }
+        .menu-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--shadow-accent); }
+        #containerInstruksiBawah { width: 100%; display: none; flex-direction: column; align-items: center; margin-top: 10px; }
+        .instruksi-bawah { text-align: center; font-size: 16px; color: var(--accent); padding: 8px 15px; border: 2px solid var(--accent); border-radius: 8px; width: 90%; max-width: 300px; background: rgba(33,150,243,0.1); }
+        #tableContainer { width: 100%; height: 450px; overflow: auto; border: 3px solid #333; background: white; border-radius: 8px; margin-bottom: 10px; position: relative; }
+        table { border-collapse: collapse; width: 100%; min-width: 1800px; color: #000; font-size: 13px; }
+        th, td { border: 3px solid #333; padding: 10px 6px; text-align: center; white-space: nowrap; }
+        th { font-weight: bold; background-color: #4CAF50; color: white; position: sticky; top: 0; }
+        .table-green th { background-color: #2e7d32; }
+        .table-blue th { background-color: #1976d2; }
+        .table-cream th { background-color: #f5f5dc; color: #000; }
+        .table-cream td { background-color: #fffaf0; }
+        .refresh-btn { background: var(--accent); padding: 8px 15px; border-radius: 20px; font-size: 14px; cursor: pointer; margin-bottom: 10px; display: inline-block; box-shadow: 0 3px 0 var(--shadow-accent); }
+        .refresh-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow-accent); }
+        .loading-indicator { text-align: center; padding: 5px; font-size: 12px; color: var(--accent); }
+        .tp-container { width: 95%; background: rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; border: 1px solid var(--accent); margin-bottom: 10px; }
+        body.light .tp-container { background: #fff; }
+        .tp-info { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 8px; margin-bottom: 15px; }
+        .tp-card { padding: 12px 5px; border-radius: 8px; background: var(--accent); color: #fff; text-align: center; box-shadow: 0 4px 0 var(--shadow-accent); }
+        .tp-iframe-item { margin-bottom: 15px; }
+        .tp-iframe-item iframe { width: 100%; height: 230px; border: 1px solid #444; border-radius: 8px; }
+        .single-back { width: 100%; display: flex; justify-content: center; margin: 20px 0 12px 0; }
+        .success-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 2000; backdrop-filter: blur(4px); }
+        .success-card { background: #1e1e1e; padding: 30px 20px; border-radius: 20px; text-align: center; max-width: 300px; width: 80%; box-shadow: 0 10px 30px rgba(0,0,0,0.5); color: #fff; }
+        body.light .success-card { background: #fff; color: #000; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .checkmark { font-size: 70px; display: inline-block; animation: pop 0.3s ease-out; }
+        @keyframes pop { 0% { transform: scale(0); } 80% { transform: scale(1.2); } 100% { transform: scale(1); } }
+        .back-btn-success { background: var(--accent); margin: 20px auto 0 auto; width: 80%; max-width: 200px; padding: 12px; border-radius: 40px; cursor: pointer; font-weight: bold; text-align: center; box-shadow: 0 5px 0 var(--shadow-accent); }
+        .data-ready-message { background: #4caf50; color: white; padding: 10px; margin: 10px auto; border-radius: 8px; text-align: center; width: 90%; max-width: 300px; font-weight: bold; box-shadow: 0 2px 8px rgba(0,0,0,0.3); animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+<div class="wrapper" id="mainWrapper">
+    <!-- LOGIN -->
+    <div id="loginPage" class="page show">
+        <div class="title">PROTOTYPE SMART PRESSURE CALIBRATOR BERBASIS WEB DASHBOARD MENGGUNAKAN SENSOR MPX5100DP DAN MPX5500DP UNTUK MANAJEMEN KALIBRASI ALAT KESEHATAN</div>
+        <img src="https://drive.google.com/thumbnail?id=1aaUH4cIZOsuK1JyWdcr0Frxn6QjwbD0R&sz=w1000" class="logo">
+        <div class="sub-title">Masukkan Data Diri Anda</div>
+        <div class="input-label">Nama Lengkap</div>
+        <input type="text" id="nama" placeholder="Hanya Huruf Saja..." oninput="this.value = this.value.replace(/[^a-zA-Z\s]/g, ''); playSound();">
+        <div class="input-label">Nim Lengkap</div>
+        <input type="tel" id="nim" placeholder="Hanya Angka Saja..." oninput="this.value = this.value.replace(/[^0-9]/g, ''); playSound();">
+        <button onclick="login(); playSound();">Login</button>
+        <button class="secondary" onclick="toggleTheme(); playSound();">Tema</button>
+    </div>
+
+    <!-- PILIHAN SISTEM -->
+    <div id="choicePage" class="page">
+        <div class="title">PROTOTYPE SMART PRESSURE CALIBRATOR BERBASIS WEB DASHBOARD MENGGUNAKAN SENSOR MPX5100DP DAN MPX5500DP UNTUK MANAJEMEN KALIBRASI ALAT KESEHATAN</div>
+        <img src="https://drive.google.com/thumbnail?id=1aaUH4cIZOsuK1JyWdcr0Frxn6QjwbD0R&sz=w1000" class="logo">
+        <div class="choice-grid">
+            <div class="choice-btn" id="choiceSistemA">🔧 SISTEM A<br><span class="choice-desc">Pengendali (START/STOP/MENU/ZERO)</span></div>
+            <div class="choice-btn" id="choiceSistemB">📊 SISTEM B<br><span class="choice-desc">Monitoring Data Kalibrasi</span></div>
+        </div>
+        <button class="secondary" onclick="toggleTheme(); playSound();">Ganti Tema</button>
+    </div>
+
+    <!-- SISTEM A : PENGENDALI -->
+    <div id="controlPage" class="page">
+        <div class="title">⚙️ SISTEM A : PENGENDALI</div>
+        <img src="https://drive.google.com/thumbnail?id=1aaUH4cIZOsuK1JyWdcr0Frxn6QjwbD0R&sz=w1000" class="logo">
+        <div id="dataReadyMessage" class="data-ready-message" style="display:none;">✅ DATA SIAP TEKAN START</div>
+        <div class="info-box">
+            <p>📟 STATUS SISTEM</p>
+            <p>Status: <span id="infoStatusSistem" class="status-value">-</span></p>
+            <p>Perintah terakhir: <span id="infoLastCommand" class="status-value">-</span></p>
+            <p>Data diri & alat: <span id="infoDataStatus" class="status-value">Belum lengkap</span></p>
+            <p>Kirim data: <span id="infoKirimStatus" class="status-value">Belum</span></p>
+        </div>
+        <div class="control-grid" id="controlGrid">
+            <button class="control-btn" id="btnStart">▶ START</button>
+            <button class="control-btn" id="btnStop">⏹ STOP</button>
+            <button class="control-btn" id="btnMenu">📋 MENU</button>
+            <button class="control-btn" id="btnZero">🔴 ZERO</button>
+            <button class="control-btn" id="btnMonitoring">📊 MONITORING</button>
+            <button class="control-btn" id="btnKirimPengukuran">📨 KIRIM</button>
+        </div>
+        <button class="back-choice" id="btnBackChoice">🏠 BACK</button>
+    </div>
+
+    <!-- DATA DIRI -->
+    <div id="dataDiriPage" class="page">
+        <div class="title">📝 DATA DIRI</div>
+        <img src="https://drive.google.com/thumbnail?id=1aaUH4cIZOsuK1JyWdcr0Frxn6QjwbD0R&sz=w1000" class="logo">
+        <div class="form-container">
+            <div class="form-group"><label>Nama Petugas</label><input type="text" id="namaPetugas" placeholder="Nama Lengkap"></div>
+            <div class="form-group"><label>NIM Petugas</label><input type="text" id="nimPetugas" placeholder="NIM (hanya angka)" oninput="this.value = this.value.replace(/[^0-9]/g, '')"></div>
+            <div class="form-group"><label>Jenis Kelamin</label><select id="jk"><option value="">Pilih</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
+            <div class="form-group"><label>Tanggal Lahir</label><input type="text" id="tglLahir" placeholder="dd/mm/yyyy" oninput="formatDateInput(this)" maxlength="10"></div>
+            <div class="form-group"><label>Usia</label><input type="text" id="usia" placeholder="Usia" oninput="this.value = this.value.replace(/[^0-9]/g, '')" onblur="formatAgeInput(this)" onfocus="unformatAgeInput(this)"></div>
+            <button id="simpanDataDiri">SIMPAN</button>
+            <button class="secondary" id="backFromDataDiri" style="margin-top: 12px;">Back</button>
+        </div>
+    </div>
+
+    <!-- DATA ALAT -->
+    <div id="dataAlatPage" class="page">
+        <div class="title">🔧 DATA ALAT</div>
+        <img src="https://drive.google.com/thumbnail?id=1aaUH4cIZOsuK1JyWdcr0Frxn6QjwbD0R&sz=w1000" class="logo">
+        <div class="form-container">
+            <div class="form-group"><label>Pilih Alat</label><select id="pilihAlat"><option value="">Pilih</option><option value="Tensi Meter">Tensi Meter</option><option value="Nebulizer">Nebulizer</option><option value="Suction Pump">Suction Pump</option></select></div>
+            <div class="form-group"><label>Satuan</label><select id="satuan"><option value="">Pilih Satuan</option></select></div>
+            <div class="form-group"><label>Merek Alat</label><input type="text" id="merek" placeholder="Merek"></div>
+            <div class="form-group"><label>Tipe Alat</label><input type="text" id="tipe" placeholder="Tipe"></div>
+            <div class="form-group"><label>Nomor Seri</label><input type="text" id="serial" placeholder="Nomor Seri"></div>
+            <div class="form-group"><label>Tahun Produksi</label><input type="number" id="tahunProduksi" placeholder="Tahun"></div>
+            <div class="form-group"><label>Lokasi Alat</label><input type="text" id="lokasi" placeholder="Lokasi"></div>
+            <div class="form-group"><label>Tanggal Kalibrasi</label>
+                <div class="date-wrapper">
+                    <input type="text" id="tglKalibrasi" placeholder="dd/mm/yyyy" oninput="formatDateInput(this)" maxlength="10">
+                    <button type="button" class="date-picker-btn" id="showCalendarBtn">📅</button>
+                </div>
+            </div>
+            <button id="simpanDataAlat">SIMPAN</button>
+            <button class="secondary" id="backFromDataAlat" style="margin-top: 12px;">Back</button>
+        </div>
+    </div>
+
+    <!-- SISTEM B: MONITORING -->
+    <div id="menuPage" class="page">
+        <div class="title">Monitoring Data Kalibrasi</div>
+        <img src="https://drive.google.com/thumbnail?id=1aaUH4cIZOsuK1JyWdcr0Frxn6QjwbD0R&sz=w1000" class="logo">
+        <div class="instruksi-teks">Silahkan Klik Menu</div>
+        <div class="top-row">
+            <button class="secondary" onclick="toggleTheme(); playSound();">Tema</button>
+            <button id="btnMenuMonitoring" class="secondary" onclick="tampilkanMenu(); playSound();">Menu</button>
+            <button class="secondary" onclick="backToChoice(); playSound();">🏠 Pilih Sistem</button>
+        </div>
+        <div id="containerInstruksiBawah"><div id="pilihText" class="instruksi-bawah">Silahkan Pilih Alat</div></div>
+        <div id="menuAlat" class="menu-row"></div>
+    </div>
+
+    <!-- GOOGLE SHEET PAGE -->
+    <div id="gsPage" class="page">
+        <div class="title">Monitoring Data Kalibrasi</div>
+        <img src="https://drive.google.com/thumbnail?id=1aaUH4cIZOsuK1JyWdcr0Frxn6QjwbD0R&sz=w1000" class="logo">
+        <div id="judulAlatGS" style="color:var(--accent); margin-bottom:15px; font-size:18px; text-transform:uppercase;"></div>
+        <div style="text-align: center; margin-bottom: 8px;">
+            <span class="refresh-btn" id="manualRefreshGS">🔄 Refresh Sekarang</span>
+        </div>
+        <div id="tableContainer">
+            <div id="loadingGS" class="loading-indicator" style="display: none;">Memperbarui data...</div>
+            <table id="dataTable"><thead id="tableHeader"></thead><tbody id="tableBody"></tbody>     </table>
+        </div>
+        <div class="single-back"><button class="secondary" onclick="backToMenuMonitoring(); playSound();">Back</button></div>
+    </div>
+
+    <!-- THINGSPEAK PAGE -->
+    <div id="thingspeakPage" class="page">
+        <div class="title">Monitoring Data Kalibrasi</div>
+        <img src="https://drive.google.com/thumbnail?id=1aaUH4cIZOsuK1JyWdcr0Frxn6QjwbD0R&sz=w1000" class="logo">
+        <div id="judulBesarTS" style="color:var(--accent); margin-bottom:10px; font-size:16px; text-transform:uppercase;"></div>
+        <div class="tp-container">
+            <div class="tp-info">
+                <div class="tp-card"><span>SUHU</span><div id="infoSuhu">--</div></div>
+                <div class="tp-card"><span>KELEMBAPAN</span><div id="infoKelembapan">--</div></div>
+                <div class="tp-card"><span>TEKANAN</span><div id="infoTekanan">--</div></div>
+            </div>
+            <div id="tpGraphs"></div>
+        </div>
+        <div class="single-back"><button class="secondary" onclick="backToMenuMonitoring(); playSound();">Back</button></div>
+    </div>
+</div>
+
+<script>
+const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbzftLGN5V9hpTQdvHck2udDjKOx3UjtGNmvQOQGLDUCIO2MXvmzV_ZttFwPYeEJnwdr/exec";
+const firebaseConfig = {
+    apiKey: "AIzaSyAgF8xdnLMoo0Bh45bP6Hdj9vsBB1CYalE",
+    authDomain: "putra-dan-umbu.firebaseapp.com",
+    databaseURL: "https://putra-dan-umbu-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "putra-dan-umbu",
+    storageBucket: "putra-dan-umbu.firebasestorage.app",
+    messagingSenderId: "3618484851",
+    appId: "1:3618484851:web:ad5e6747edee3c19323006"
+};
+firebase.initializeApp(firebaseConfig);
+const database = firebase.database();
+const commandRef = database.ref('/control/command');
+const dataRef = database.ref('/control/data');
+const lcdMessageRef = database.ref('/control/lcdMessage');
+
+let audioCtx = null;
+function playSound() {
+    try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.00001, now + 0.15);
+        osc.start(now);
+        osc.stop(now + 0.12);
+    } catch(e) {}
+}
+
+function lockBodyScroll() { document.body.style.overflow = "hidden"; document.body.style.position = "fixed"; document.body.style.width = "100%"; document.body.style.height = "100%"; }
+function unlockBodyScroll() { document.body.style.overflow = "auto"; document.body.style.position = "relative"; document.body.style.width = "auto"; document.body.style.height = "auto"; }
+
+let refreshInterval, alatAktif = "", menuDitampilkan = false, lastMenuState = { alatAktif: "", menuDitampilkan: false };
+let cardInterval = null, graphInterval = null, monitoringInterval = null, currentMonitoringAlat = null, currentMonitoringSatuan = null, isMonitoringActive = false;
+let systemStopped = false;
+let continuousMonitorInterval = null;
+let isDataSent = false;
+
+function formatDateInput(input) {
+    let val = input.value.replace(/[^0-9/]/g, '');
+    if (val.length > 10) val = val.slice(0,10);
+    if (val.length === 2 && !val.includes('/')) val += '/';
+    else if (val.length === 5 && val.split('/').length === 2) val += '/';
+    input.value = val;
+}
+
+let hiddenDateInput = null;
+function initDatePicker() {
+    if (!hiddenDateInput) {
+        hiddenDateInput = document.createElement('input');
+        hiddenDateInput.type = 'date';
+        hiddenDateInput.style.display = 'none';
+        document.body.appendChild(hiddenDateInput);
+        hiddenDateInput.addEventListener('change', function(e) {
+            if (hiddenDateInput.value) {
+                const [year, month, day] = hiddenDateInput.value.split('-');
+                const formatted = `${day}/${month}/${year}`;
+                const tglKalibrasiField = document.getElementById('tglKalibrasi');
+                if (tglKalibrasiField) tglKalibrasiField.value = formatted;
+            }
+        });
+    }
+}
+
+function showCalendar() {
+    initDatePicker();
+    const tglField = document.getElementById('tglKalibrasi');
+    if (tglField && tglField.value) {
+        const parts = tglField.value.split('/');
+        if (parts.length === 3) {
+            const day = parts[0].padStart(2,'0');
+            const month = parts[1].padStart(2,'0');
+            const year = parts[2];
+            if (year && year.length === 4) hiddenDateInput.value = `${year}-${month}-${day}`;
+            else hiddenDateInput.value = '';
+        } else hiddenDateInput.value = '';
+    } else hiddenDateInput.value = '';
+    hiddenDateInput.showPicker();
+}
+
+function resetMonitoringState() {
+    menuDitampilkan = false;
+    alatAktif = "";
+    const menuAlatDiv = document.getElementById("menuAlat");
+    if (menuAlatDiv) menuAlatDiv.innerHTML = "";
+    const instruksi = document.getElementById("containerInstruksiBawah");
+    if (instruksi) instruksi.style.display = "none";
+}
+window.resetMonitoringState = resetMonitoringState;
+
+function formatAgeInput(input) {
+    let val = input.value.trim();
+    if (!val) return;
+    if (val.includes("Tahun")) return;
+    if (/^\d+$/.test(val)) input.value = val + " Tahun";
+}
+function unformatAgeInput(input) {
+    let val = input.value.trim();
+    if (val.includes("Tahun")) input.value = val.replace(" Tahun", "");
+}
+
+function getPressureStatus(alat, pressureNum) {
+    if (pressureNum === null || isNaN(pressureNum)) return "Tidak Terbaca";
+    if (alat === "Tensi Meter") return (pressureNum >= 60 && pressureNum <= 120) ? "Normal" : "Abnormal";
+    else if (alat === "Nebulizer") return (pressureNum >= 0.2 && pressureNum <= 0.6) ? "Normal" : "Abnormal";
+    else if (alat === "Suction Pump") return (pressureNum >= 0 && pressureNum <= 150) ? "Normal" : "Abnormal";
+    else return "Tidak Dikenal";
+}
+
+function login() {
+    let nama = document.getElementById("nama").value.trim();
+    let nim = document.getElementById("nim").value.trim();
+    if (nama && nim) {
+        localStorage.setItem("userName", nama);
+        localStorage.setItem("userNim", nim);
+        document.getElementById("loginPage").classList.remove("show");
+        document.getElementById("choicePage").classList.add("show");
+        unlockBodyScroll();
+    } else alert("Mohon lengkapi Nama dan NIM!");
+}
+
+function backToChoice() {
+    if (cardInterval) clearInterval(cardInterval);
+    if (graphInterval) clearInterval(graphInterval);
+    if (continuousMonitorInterval) clearInterval(continuousMonitorInterval);
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('show'));
+    document.getElementById("choicePage").classList.add("show");
+    unlockBodyScroll();
+    resetMonitoringState();
+    const graphContainer = document.getElementById("tpGraphs");
+    if (graphContainer) graphContainer.innerHTML = "";
+    resetAllState();
+    // Jangan hapus data diri dan alat di localStorage agar tidak hilang saat pindah
+    const msgDiv = document.getElementById("dataReadyMessage");
+    if (msgDiv) msgDiv.style.display = "none";
+    document.getElementById("infoDataStatus").innerText = "Belum lengkap";
+    document.getElementById("infoStatusSistem").innerText = "-";
+    document.getElementById("infoKirimStatus").innerText = "Belum";
+    // isDataSent diambil dari localStorage
+    isDataSent = localStorage.getItem("isDataSent") === "true";
+    document.getElementById("infoKirimStatus").innerText = isDataSent ? "Sudah" : "Belum";
+}
+
+function goToSistemA() {
+    if (cardInterval) clearInterval(cardInterval);
+    if (graphInterval) clearInterval(graphInterval);
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('show'));
+    document.getElementById("controlPage").classList.add("show");
+    unlockBodyScroll();
+    if (isMonitoringActive) stopMonitoring();
+    resetAllState();
+    const dataDiri = localStorage.getItem("dataDiri");
+    const dataAlat = localStorage.getItem("dataAlat");
+    if (dataDiri && dataAlat) {
+        const msgDiv = document.getElementById("dataReadyMessage");
+        if (msgDiv) {
+            msgDiv.style.display = "block";
+            setTimeout(() => { if (msgDiv.style.display === "block") msgDiv.style.display = "none"; }, 5000);
+        }
+        document.getElementById("infoDataStatus").innerText = "Lengkap";
+    } else {
+        const msgDiv = document.getElementById("dataReadyMessage");
+        if (msgDiv) msgDiv.style.display = "none";
+        document.getElementById("infoDataStatus").innerText = "Belum lengkap";
+    }
+    updateSystemStatus("-");
+    document.getElementById("infoLastCommand").innerText = "-";
+    isDataSent = localStorage.getItem("isDataSent") === "true";
+    document.getElementById("infoKirimStatus").innerText = isDataSent ? "Sudah" : "Belum";
+}
+
+function goToSistemB() {
+    if (cardInterval) clearInterval(cardInterval);
+    if (graphInterval) clearInterval(graphInterval);
+    if (continuousMonitorInterval) clearInterval(continuousMonitorInterval);
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('show'));
+    document.getElementById("menuPage").classList.add("show");
+    unlockBodyScroll();
+    resetMonitoringState();
+}
+
+function backToControl() {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('show'));
+    document.getElementById("controlPage").classList.add("show");
+    unlockBodyScroll();
+}
+
+function resetAllState() {
+    systemStopped = false;
+    updateSystemStatus("-");
+    stopMonitoring();
+}
+
+function updateSystemStatus(message) {
+    const statusSpan = document.getElementById("infoStatusSistem");
+    if (statusSpan) statusSpan.innerText = message;
+}
+
+async function fetchCurrentData(alat) {
+    let conf = TS_CONFIG[alat];
+    if (!conf) return null;
+    let apiKeyParam = conf.key ? `&api_key=${conf.key}` : "";
+    try {
+        let res = await fetch(`https://api.thingspeak.com/channels/${conf.id}/feeds/last.json?${apiKeyParam.replace('&','')}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        let val = await res.json();
+        let suhu = val.field1 != null ? parseFloat(val.field1).toFixed(2) : "-";
+        let kelembapan = val.field2 != null ? parseFloat(val.field2).toFixed(2) : "-";
+        let tekanan = val.field3 != null ? parseFloat(val.field3).toFixed(2) : "-";
+        let tekananNum = (tekanan !== "-") ? parseFloat(tekanan) : null;
+        let status = getPressureStatus(alat, tekananNum);
+        return { suhu, kelembapan, tekanan, status };
+    } catch (err) {
+        console.error("Gagal fetch data Thingspeak:", err);
+        return { suhu: "Error", kelembapan: "Error", tekanan: "Error", status: "Error" };
+    }
+}
+
+async function sendMeasurement() {
+    let dataDiri = localStorage.getItem("dataDiri");
+    let dataAlat = localStorage.getItem("dataAlat");
+    if (!dataDiri || !dataAlat) { 
+        alert("Data diri atau alat belum lengkap."); 
+        return; 
+    }
+    let diri = JSON.parse(dataDiri);
+    let alatObj = JSON.parse(dataAlat);
+    let alat = alatObj.alat;
+    let satuan = alatObj.satuan;
+    let conf = TS_CONFIG[alat];
+    if (!conf) { 
+        alert("Alat tidak memiliki konfigurasi Thingspeak."); 
+        return; 
+    }
+    let current = await fetchCurrentData(alat);
+    let hasilUkur = current.tekanan;
+    let suhu = current.suhu;
+    let kelembapan = current.kelembapan;
+    let status = current.status;
+    if (hasilUkur === "-" || hasilUkur === "Error") { 
+        alert("Tidak dapat membaca data pengukuran."); 
+        return; 
+    }
+    let sheetName = alat === "Tensi Meter" ? "Tensimeter" : (alat === "Nebulizer" ? "Nebulizer" : "Suction Pump");
+    const params = new URLSearchParams({
+        nama: diri.nama, nim: diri.nim, jk: diri.jk,
+        tglLahir: diri.tglLahir, usia: diri.usia, sheet: sheetName,
+        alat: alat, satuan: satuan, merek: alatObj.merek,
+        tipe: alatObj.tipe, seri: alatObj.seri, thnProduksi: alatObj.thnProduksi,
+        lokasi: alatObj.lokasi, hasilUkur: hasilUkur, status: status, suhu: suhu, kelembapan: kelembapan
+    });
+    const url = `${GOOGLE_SHEET_URL}?${params.toString()}`;
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    iframe.src = url;
+    document.body.appendChild(iframe);
+    setTimeout(() => { 
+        document.body.removeChild(iframe); 
+        showMeasurementSuccessModal("Data pengukuran berhasil terkirim!"); 
+    }, 1000);
+    
+    try {
+        await lcdMessageRef.set("DATA TERKIRIM");
+        console.log("Pesan LCD terkirim ke Firebase");
+    } catch(e) {
+        console.error("Gagal kirim pesan LCD:", e);
+    }
+
+    isDataSent = true;
+    localStorage.setItem("isDataSent", "true");
+    document.getElementById("infoKirimStatus").innerText = "Sudah";
+}
+
+function sendCommand(cmd) { commandRef.set(cmd).catch(e => console.error(e)); }
+
+function initControl() {
+    const startBtn = document.getElementById("btnStart");
+    const stopBtn = document.getElementById("btnStop");
+    const menuBtn = document.getElementById("btnMenu");
+    const zeroBtn = document.getElementById("btnZero");
+    const backChoiceBtn = document.getElementById("btnBackChoice");
+    const kirimBtn = document.getElementById("btnKirimPengukuran");
+    const monitoringBtn = document.getElementById("btnMonitoring");
+
+    startBtn.onclick = async () => {
+        playSound();
+        const dataDiri = localStorage.getItem("dataDiri");
+        const dataAlat = localStorage.getItem("dataAlat");
+        if (!dataDiri || !dataAlat) {
+            alert("Data diri atau data alat belum diisi! Silakan isi melalui MENU.");
+            return;
+        }
+        if (systemStopped) { alert("Sistem sedang berhenti. Tekan BACK untuk memulai ulang."); return; }
+        sendCommand("START");
+        updateSystemStatus("Sistem aktif");
+        document.getElementById("infoLastCommand").innerText = "START";
+        const msgDiv = document.getElementById("dataReadyMessage");
+        if (msgDiv) msgDiv.style.display = "none";
+    };
+    stopBtn.onclick = () => {
+        playSound();
+        if (!isDataSent) {
+            alert("Anda belum mengirim data pengukuran! Tekan tombol KIRIM terlebih dahulu.");
+            return;
+        }
+        if (systemStopped) { alert("Sistem sudah berhenti. Tekan BACK untuk memulai ulang."); return; }
+        sendCommand("STOP");
+        stopMonitoring();
+        systemStopped = true;
+        updateSystemStatus("Sistem dihentikan");
+        document.getElementById("infoLastCommand").innerText = "STOP";
+        // Reset status setelah STOP
+        isDataSent = false;
+        localStorage.removeItem("isDataSent");
+        document.getElementById("infoKirimStatus").innerText = "Belum";
+    };
+    menuBtn.onclick = () => {
+        playSound();
+        if (systemStopped) { alert("Sistem sedang berhenti. Tekan BACK untuk memulai ulang."); return; }
+        showDataDiri();
+        document.getElementById("infoLastCommand").innerText = "MENU";
+    };
+    zeroBtn.onclick = () => {
+        playSound();
+        if (systemStopped) { alert("Sistem sedang berhenti. Tekan BACK untuk memulai ulang."); return; }
+        sendCommand("ZERO");
+        database.ref('/sensors').remove();
+        if (monitoringInterval) clearInterval(monitoringInterval);
+        isMonitoringActive = false;
+        systemStopped = false;
+        updateSystemStatus("Zero ditekan");
+        document.getElementById("infoLastCommand").innerText = "ZERO";
+    };
+    // PERUBAHAN UTAMA: Tombol BACK setelah STOP akan menghapus data diri & alat
+    backChoiceBtn.onclick = () => {
+        playSound();
+        // Jika sistem sedang dalam keadaan STOP (systemStopped = true), hapus data
+        if (systemStopped) {
+            // Hapus semua data yang tersimpan
+            localStorage.removeItem("dataDiri");
+            localStorage.removeItem("dataAlat");
+            localStorage.removeItem("isDataSent");
+            localStorage.removeItem(`unit_${localStorage.getItem("dataAlat") ? JSON.parse(localStorage.getItem("dataAlat")).alat : ""}`);
+            // Reset flag
+            isDataSent = false;
+            systemStopped = false;
+            updateSystemStatus("-");
+            document.getElementById("infoDataStatus").innerText = "Belum lengkap";
+            document.getElementById("infoKirimStatus").innerText = "Belum";
+            const msgDiv = document.getElementById("dataReadyMessage");
+            if (msgDiv) msgDiv.style.display = "none";
+        }
+        resetAllState();
+        backToChoice();
+    };
+    kirimBtn.onclick = async () => {
+        playSound();
+        if (systemStopped) { alert("Sistem sedang berhenti. Tidak dapat mengirim data."); return; }
+        const dataDiri = localStorage.getItem("dataDiri");
+        const dataAlat = localStorage.getItem("dataAlat");
+        if (!dataDiri || !dataAlat) {
+            alert("Data diri atau data alat belum lengkap. Silakan isi melalui MENU.");
+            return;
+        }
+        await sendMeasurement();
+        document.getElementById("infoLastCommand").innerText = "KIRIM";
+    };
+    monitoringBtn.onclick = () => {
+        playSound();
+        if (systemStopped) { alert("Sistem sedang berhenti."); return; }
+        goToMonitoringByAlat();
+        document.getElementById("infoLastCommand").innerText = "MONITORING";
+    };
+}
+
+function showMeasurementSuccessModal(msg) {
+    const modal = document.createElement('div');
+    modal.className = 'success-modal';
+    modal.innerHTML = `<div class="success-card"><div class="checkmark">✅</div><h3 style="margin:15px 0 10px;">${msg}</h3><div class="back-btn-success" id="successBackBtn">OK</div></div>`;
+    document.body.appendChild(modal);
+    document.body.style.overflow = 'hidden';
+    document.getElementById('successBackBtn').onclick = () => { modal.remove(); document.body.style.overflow = ''; };
+    setTimeout(() => { if (modal.parentNode) modal.remove(); document.body.style.overflow = ''; }, 3000);
+}
+
+const TS_CONFIG = {
+    "Suction Pump": { id: "3186727", key: "NLACZUGNL86449NQ", unit: "mmHg" },
+    "Nebulizer": { id: "3252173", key: "2IU89OXMYJQFIX9T", unit: "kPa" },
+    "Tensi Meter": { id: "3254030", key: "86YNIQ3ICT9V5AYE", unit: "mmHg" }
+};
+
+function stopMonitoring() {
+    if (monitoringInterval) clearInterval(monitoringInterval);
+    isMonitoringActive = false;
+    currentMonitoringAlat = null;
+    currentMonitoringSatuan = null;
+}
+
+function showDataDiri() {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('show'));
+    document.getElementById("dataDiriPage").classList.add("show");
+    unlockBodyScroll();
+    let saved = localStorage.getItem("dataDiri");
+    if (saved) {
+        let d = JSON.parse(saved);
+        document.getElementById("namaPetugas").value = d.nama || "";
+        document.getElementById("nimPetugas").value = d.nim || "";
+        document.getElementById("jk").value = d.jk || "";
+        document.getElementById("tglLahir").value = d.tglLahir || "";
+        document.getElementById("usia").value = d.usia || "";
+    } else {
+        document.getElementById("namaPetugas").value = "";
+        document.getElementById("nimPetugas").value = "";
+        document.getElementById("jk").value = "";
+        document.getElementById("tglLahir").value = "";
+        document.getElementById("usia").value = "";
+    }
+}
+function showDataAlat() {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('show'));
+    document.getElementById("dataAlatPage").classList.add("show");
+    unlockBodyScroll();
+    let saved = localStorage.getItem("dataAlat");
+    if (saved) {
+        let d = JSON.parse(saved);
+        document.getElementById("pilihAlat").value = d.alat || "";
+        document.getElementById("satuan").value = d.satuan || "";
+        document.getElementById("merek").value = d.merek || "";
+        document.getElementById("tipe").value = d.tipe || "";
+        document.getElementById("serial").value = d.seri || "";
+        document.getElementById("tahunProduksi").value = d.thnProduksi || "";
+        document.getElementById("lokasi").value = d.lokasi || "";
+        document.getElementById("tglKalibrasi").value = d.tglKalibrasi || "";
+    } else {
+        document.getElementById("pilihAlat").value = "";
+        document.getElementById("satuan").value = "";
+        document.getElementById("merek").value = "";
+        document.getElementById("tipe").value = "";
+        document.getElementById("serial").value = "";
+        document.getElementById("tahunProduksi").value = "";
+        document.getElementById("lokasi").value = "";
+        document.getElementById("tglKalibrasi").value = "";
+    }
+    updateSatuanDropdown(document.getElementById("pilihAlat").value);
+}
+function updateSatuanDropdown(alat) {
+    const satuanSelect = document.getElementById("satuan");
+    satuanSelect.innerHTML = '<option value="">Pilih Satuan</option>';
+    let options = [];
+    if (alat === "Tensi Meter") options = ["mmHg"];
+    else if (alat === "Nebulizer") options = ["kPa"];
+    else if (alat === "Suction Pump") options = ["mmHg", "kPa"];
+    else return;
+    for (let opt of options) {
+        let option = document.createElement("option");
+        option.value = opt;
+        option.textContent = opt;
+        satuanSelect.appendChild(option);
+    }
+}
+document.getElementById("pilihAlat").addEventListener("change", function() { updateSatuanDropdown(this.value); });
+
+function simpanDataDiri() {
+    let tglLahir = document.getElementById("tglLahir").value.trim();
+    if (tglLahir && !/^\d{2}\/\d{2}\/\d{4}$/.test(tglLahir)) {
+        alert("Format Tanggal Lahir harus dd/mm/yyyy (contoh: 18/08/2005)");
+        return;
+    }
+    let usiaInput = document.getElementById("usia").value.trim();
+    if (usiaInput && !usiaInput.includes("Tahun") && /^\d+$/.test(usiaInput)) usiaInput = usiaInput + " Tahun";
+    let data = {
+        nama: document.getElementById("namaPetugas").value.trim(),
+        nim: document.getElementById("nimPetugas").value.trim(),
+        jk: document.getElementById("jk").value,
+        tglLahir: tglLahir,
+        usia: usiaInput
+    };
+    if (!data.nama || !data.nim) { alert("Nama dan NIM harus diisi!"); return; }
+    localStorage.setItem("dataDiri", JSON.stringify(data));
+    playSound();
+    showDataAlat();
+}
+
+function getLokasiIndex(lokasi) {
+    const lokasiList = ["LAB TEM 1", "LAB TEM 2", "LAB TEM 3", "LAB TEM 4", "VOKASI 1", "VOKASI 2", "VOKASI 3", "VOKASI 4", "WORKSHOP"];
+    let idx = lokasiList.indexOf(lokasi);
+    return idx !== -1 ? idx : 0;
+}
+
+async function sendDataToFirebase() {
+    let dataDiri = localStorage.getItem("dataDiri");
+    if (!dataDiri) { alert("Data diri belum diisi!"); return false; }
+    let diri = JSON.parse(dataDiri);
+    let dataAlat = localStorage.getItem("dataAlat");
+    if (!dataAlat) { alert("Data alat belum diisi!"); return false; }
+    let alat = JSON.parse(dataAlat);
+    let query = `alat=${alat.alat === "Tensi Meter" ? 0 : (alat.alat === "Nebulizer" ? 1 : 2)}&satuan=${alat.satuan === "mmHg" ? 0 : (alat.satuan === "kPa" ? 1 : 0)}&merek=${alat.merek === "OMRON" ? 0 : (alat.merek === "TERUMO" ? 1 : 2)}&tipe=${alat.tipe === "A100" ? 0 : (alat.tipe === "B200" ? 1 : 2)}&seri=${alat.seri === "SN001" ? 0 : (alat.seri === "SN002" ? 1 : 2)}&tahun=${alat.thnProduksi}&lokasi=${getLokasiIndex(alat.lokasi)}&tglK=${alat.tglKalibrasi}&nama=${diri.nama === "AGUSTINUS S." ? 0 : 1}&nim=${diri.nim === "231313001" ? 0 : 1}&jk=${diri.jk === "Laki-laki" ? 0 : 1}&tgl=${diri.tglLahir}`;
+    try {
+        await dataRef.set(query);
+        console.log("Data terkirim ke Firebase:", query);
+        return true;
+    } catch(e) {
+        console.error("Gagal kirim ke Firebase:", e);
+        return false;
+    }
+}
+
+async function simpanDataAlat() {
+    let tglKalibrasi = document.getElementById("tglKalibrasi").value.trim();
+    if (tglKalibrasi && !/^\d{2}\/\d{2}\/\d{4}$/.test(tglKalibrasi)) {
+        alert("Format Tanggal Kalibrasi harus dd/mm/yyyy (contoh: 05/04/2025)");
+        return;
+    }
+    let dataAlat = {
+        alat: document.getElementById("pilihAlat").value,
+        satuan: document.getElementById("satuan").value,
+        merek: document.getElementById("merek").value.trim(),
+        tipe: document.getElementById("tipe").value.trim(),
+        seri: document.getElementById("serial").value.trim(),
+        thnProduksi: document.getElementById("tahunProduksi").value,
+        lokasi: document.getElementById("lokasi").value.trim(),
+        tglKalibrasi: tglKalibrasi
+    };
+    if (!dataAlat.alat) { alert("Silakan pilih Alat terlebih dahulu!"); return; }
+    if (!dataAlat.satuan) { alert("Silakan pilih Satuan terlebih dahulu!"); return; }
+    localStorage.setItem("dataAlat", JSON.stringify(dataAlat));
+    localStorage.setItem(`unit_${dataAlat.alat}`, dataAlat.satuan);
+    playSound();
+    let success = await sendDataToFirebase();
+    if (success) showMeasurementSuccessModal("Data berhasil dikirim ke ESP32! Silakan cek LCD.");
+    else alert("Gagal mengirim data ke Firebase. Periksa koneksi.");
+    goToSistemA();
+}
+
+function goToMonitoringByAlat() {
+    let dataAlat = localStorage.getItem("dataAlat");
+    if (!dataAlat) {
+        alert("Data alat belum diisi! Silakan isi Data Alat terlebih dahulu melalui MENU.");
+        return;
+    }
+    let alatObj = JSON.parse(dataAlat);
+    let alat = alatObj.alat;
+    lastMenuState.alatAktif = alat;
+    lastMenuState.menuDitampilkan = true;
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('show'));
+    document.getElementById("menuPage").classList.add("show");
+    unlockBodyScroll();
+    tampilPilihan(alat);
+}
+
+function tampilkanMenu() {
+    if (menuDitampilkan) return;
+    document.getElementById("containerInstruksiBawah").style.display = 'flex';
+    let menuAlat = document.getElementById("menuAlat");
+    menuAlat.innerHTML = "";
+    let row1 = document.createElement("div"); row1.style.display = "flex"; row1.style.flexWrap = "wrap"; row1.style.justifyContent = "center"; row1.style.gap = "15px"; row1.style.width = "100%";
+    let tensiContainer = document.createElement("div"); tensiContainer.className = "btn-container";
+    let arrow1 = document.createElement("div"); arrow1.className = "arrow-down";
+    let btnTensi = document.createElement("div"); btnTensi.className = "menu-btn"; btnTensi.innerText = "Tensi Meter";
+    btnTensi.onclick = () => { playSound(); tampilPilihan("Tensi Meter"); };
+    tensiContainer.appendChild(arrow1); tensiContainer.appendChild(btnTensi); row1.appendChild(tensiContainer);
+    let nebulizerContainer = document.createElement("div"); nebulizerContainer.className = "btn-container";
+    let arrow2 = document.createElement("div"); arrow2.className = "arrow-down";
+    let btnNebulizer = document.createElement("div"); btnNebulizer.className = "menu-btn"; btnNebulizer.innerText = "Nebulizer";
+    btnNebulizer.onclick = () => { playSound(); tampilPilihan("Nebulizer"); };
+    nebulizerContainer.appendChild(arrow2); nebulizerContainer.appendChild(btnNebulizer); row1.appendChild(nebulizerContainer);
+    menuAlat.appendChild(row1);
+    let row2 = document.createElement("div"); row2.style.display = "flex"; row2.style.justifyContent = "center"; row2.style.width = "100%";
+    let suctionContainer = document.createElement("div"); suctionContainer.className = "btn-container"; suctionContainer.style.width = "45%"; suctionContainer.style.maxWidth = "150px";
+    let arrow3 = document.createElement("div"); arrow3.className = "arrow-down";
+    let btnSuction = document.createElement("div"); btnSuction.className = "menu-btn"; btnSuction.innerText = "Suction Pump";
+    btnSuction.onclick = () => { playSound(); tampilPilihan("Suction Pump"); };
+    suctionContainer.appendChild(arrow3); suctionContainer.appendChild(btnSuction); row2.appendChild(suctionContainer);
+    menuAlat.appendChild(row2);
+    menuDitampilkan = true;
+}
+
+function tampilPilihan(alat) {
+    playSound();
+    alatAktif = alat;
+    lastMenuState = { alatAktif: alat, menuDitampilkan: true };
+    document.getElementById("pilihText").innerText = "Opsi: " + alat;
+    let menuAlat = document.getElementById("menuAlat");
+    menuAlat.innerHTML = "";
+    menuAlat.style.flexDirection = "column";
+    menuAlat.style.gap = "8px";
+    let btnGS = document.createElement("button");
+    btnGS.innerText = "Pilihan A (Google Sheet)";
+    btnGS.style.width = "90%";
+    btnGS.style.maxWidth = "300px";
+    btnGS.style.margin = "0 auto";
+    btnGS.onclick = () => { playSound(); openGoogleSheet(alat); };
+    menuAlat.appendChild(btnGS);
+    let btnTS = document.createElement("button");
+    btnTS.innerText = "Pilihan B (Thingspeak)";
+    btnTS.style.width = "90%";
+    btnTS.style.maxWidth = "300px";
+    btnTS.style.margin = "0 auto";
+    btnTS.onclick = () => { playSound(); openThingspeak(alat); };
+    menuAlat.appendChild(btnTS);
+    let btnBack = document.createElement("button");
+    btnBack.innerText = "Back";
+    btnBack.className = "secondary";
+    btnBack.style.width = "90%";
+    btnBack.style.maxWidth = "300px";
+    btnBack.style.margin = "0 auto";
+    btnBack.onclick = () => { playSound(); kembaliMenu(); };
+    menuAlat.appendChild(btnBack);
+}
+
+function kembaliMenu() { menuDitampilkan = false; tampilkanMenu(); }
+function backToMenuMonitoring() {
+    if (cardInterval) clearInterval(cardInterval);
+    if (graphInterval) clearInterval(graphInterval);
+    document.getElementById("mainWrapper").classList.remove("wide");
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('show'));
+    document.getElementById("menuPage").classList.add("show");
+    unlockBodyScroll();
+    const menuAlatDiv = document.getElementById("menuAlat");
+    if (menuAlatDiv) menuAlatDiv.innerHTML = "";
+    const instruksi = document.getElementById("containerInstruksiBawah");
+    if (instruksi) instruksi.style.display = "none";
+    if (lastMenuState.menuDitampilkan) tampilPilihan(lastMenuState.alatAktif);
+    else tampilkanMenu();
+}
+
+const GS_URLS = {
+    "Tensi Meter": "https://script.google.com/macros/s/AKfycbzAV2kXA4QbyClWZg-3gQbknQikm886Z92TKfm1UegE7JL6aO0mnhvu0fTSTLnGUnnG/exec?gid=1391128071",
+    "Nebulizer": "https://script.google.com/macros/s/AKfycbzAV2kXA4QbyClWZg-3gQbknQikm886Z92TKfm1UegE7JL6aO0mnhvu0fTSTLnGUnnG/exec?gid=623682674",
+    "Suction Pump": "https://script.google.com/macros/s/AKfycbzAV2kXA4QbyClWZg-3gQbknQikm886Z92TKfm1UegE7JL6aO0mnhvu0fTSTLnGUnnG/exec?gid=1969922831"
+};
+function applyTableTheme(alat) {
+    const table = document.getElementById("dataTable");
+    table.classList.remove("table-green", "table-blue", "table-cream");
+    if (alat === "Tensi Meter") table.classList.add("table-green");
+    else if (alat === "Nebulizer") table.classList.add("table-blue");
+    else if (alat === "Suction Pump") table.classList.add("table-cream");
+}
+function formatTanggal(d) {
+    if (!d) return "-";
+    let dt = new Date(d);
+    return isNaN(dt.getTime()) ? d : dt.toLocaleString('id-ID');
+}
+
+let currentGSAlat = "";
+
+async function fetchGSData() {
+    if (!currentGSAlat) return;
+    const loading = document.getElementById("loadingGS");
+    const tbody = document.getElementById("tableBody");
+    try {
+        if (loading) loading.style.display = "block";
+        let res = await fetch(GS_URLS[currentGSAlat]);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        let data = await res.json();
+        if (!Array.isArray(data)) { 
+            tbody.innerHTML = `<tr><td colspan='18'>Data tidak valid.<\/td><\/tr>`; 
+            return; 
+        }
+        if (data.length === 0) { 
+            tbody.innerHTML = `<tr><td colspan='18'>Tidak ada data<\/td><\/tr>`; 
+            return; 
+        }
+        tbody.innerHTML = "";
+        data.forEach((row, idx) => {
+            let r = {};
+            for (let k in row) { let key = k.trim().toUpperCase().replace(/[^A-Z]/g, ""); r[key] = row[k]; }
+            let rowData = [
+                idx+1, formatTanggal(r["TANGGALJAM"]), r["NAMAPETUGAS"]||r["NAMA"]||"-", r["NIMPETUGAS"]||r["NIM"]||"-",
+                r["JENISKELAMIN"]||r["JK"]||"-", r["TANGGALLAHIR"]||r["LAHIR"]||"-", r["USIA"]||"-",
+                r["NAMAALAT"]||r["ALAT"]||"-", r["SATUAN"]||"-", r["MEREKALAT"]||r["MEREK"]||"-",
+                r["TIPEALAT"]||r["TIPE"]||"-", r["NOMORSERI"]||r["SERIAL"]||"-", r["TAHUNPRODUKSI"]||r["TAHUN"]||"-",
+                r["LOKASIALAT"]||r["LOKASI"]||"-", r["HASILPENGUKURAN"]||r["HASIL"]||"-", r["STATUSALAT"]||r["STATUS"]||"-",
+                r["SUHURUANG"]||r["SUHU"]||"-", r["KELEMBAPANRUANG"]||r["KELEMBAPAN"]||"-"
+            ];
+            let tr = document.createElement("tr");
+            rowData.forEach(val => { let td = document.createElement("td"); td.textContent = (val===undefined||val===null)?"-":val; tr.appendChild(td); });
+            tbody.appendChild(tr);
+        });
+    } catch(err) { 
+        console.error(err); 
+        tbody.innerHTML = `<tr><td colspan='18'>Gagal memuat data.<\/td><\/tr>`; 
+    } finally {
+        if (loading) loading.style.display = "none";
+    }
+}
+
+async function openGoogleSheet(alat) {
+    playSound();
+    if (cardInterval) clearInterval(cardInterval);
+    if (graphInterval) clearInterval(graphInterval);
+    document.getElementById("mainWrapper").classList.add("wide");
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('show'));
+    document.getElementById("gsPage").classList.add("show");
+    unlockBodyScroll();
+    document.getElementById("judulAlatGS").innerHTML = "Unit " + alat;
+    applyTableTheme(alat);
+    const thead = document.getElementById("tableHeader");
+    const columns = ["No","Tanggal/Jam","Nama Petugas","NIM Petugas","Jenis Kelamin","Tanggal Lahir","Usia","Nama Alat","Satuan","Merek Alat","Tipe Alat","Nomor Seri","Tahun Produksi","Lokasi Alat","Hasil Pengukuran","Status Alat","Suhu Ruang","Kelembapan Ruang"];
+    thead.innerHTML = columns.map(col => `<th>${col}</th>`).join("");
+    currentGSAlat = alat;
+    await fetchGSData();
+    cardInterval = setInterval(fetchGSData, 3000);
+    const refreshBtn = document.getElementById("manualRefreshGS");
+    if (refreshBtn) {
+        refreshBtn.onclick = () => { fetchGSData(); playSound(); };
+    }
+}
+
+async function openThingspeak(alat){
+    playSound();
+    if (cardInterval) clearInterval(cardInterval);
+    if (graphInterval) clearInterval(graphInterval);
+    let conf = TS_CONFIG[alat];
+    let unit = conf.unit;
+    if (alat === "Suction Pump") { let storedUnit = localStorage.getItem(`unit_${alat}`); if (storedUnit) unit = storedUnit; }
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('show'));
+    document.getElementById("thingspeakPage").classList.add("show");
+    unlockBodyScroll();
+    document.getElementById("judulBesarTS").innerHTML = "Monitoring " + alat;
+    const graphContainer = document.getElementById("tpGraphs");
+    let apiKeyParam = conf.key ? `&api_key=${conf.key}` : "";
+    function refreshGraphs() {
+        graphContainer.innerHTML = `
+            <div class="tp-iframe-item"><iframe src="https://thingspeak.com/channels/${conf.id}/charts/1?dynamic=true&results=60&type=line${apiKeyParam}&title=Grafik%20Suhu&_t=${Date.now()}"></iframe></div>
+            <div class="tp-iframe-item"><iframe src="https://thingspeak.com/channels/${conf.id}/charts/2?dynamic=true&results=60&type=line${apiKeyParam}&title=Grafik%20Kelembapan&_t=${Date.now()}"></iframe></div>
+            <div class="tp-iframe-item"><iframe src="https://thingspeak.com/channels/${conf.id}/charts/3?dynamic=true&results=60&type=line${apiKeyParam}&title=Grafik%20Tekanan&_t=${Date.now()}"></iframe></div>`;
+    }
+    refreshGraphs();
+    async function updateTS(){
+        try{
+            let res = await fetch(`https://api.thingspeak.com/channels/${conf.id}/feeds/last.json?${apiKeyParam.replace('&','')}`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            let val = await res.json();
+            let suhu = val.field1 != null ? parseFloat(val.field1).toFixed(2) : "-";
+            let kelembapan = val.field2 != null ? parseFloat(val.field2).toFixed(2) : "-";
+            let tekanan = val.field3 != null ? parseFloat(val.field3).toFixed(2) : "-";
+            document.getElementById("infoSuhu").innerText = suhu + " °C";
+            document.getElementById("infoKelembapan").innerText = kelembapan + " %";
+            document.getElementById("infoTekanan").innerText = tekanan + " " + unit;
+        } catch(error) { console.error(error); document.getElementById("infoSuhu").innerText = "Error"; document.getElementById("infoKelembapan").innerText = "Error"; document.getElementById("infoTekanan").innerText = "Error"; }
+    }
+    await updateTS();
+    cardInterval = setInterval(updateTS, 10000);
+    graphInterval = setInterval(refreshGraphs, 10000);
+}
+
+function toggleTheme() { document.body.classList.toggle("light"); }
+
+window.onload = () => {
+    document.getElementById("choiceSistemA").onclick = () => { playSound(); goToSistemA(); };
+    document.getElementById("choiceSistemB").onclick = () => { playSound(); goToSistemB(); };
+    initControl();
+    document.getElementById("simpanDataDiri").onclick = simpanDataDiri;
+    document.getElementById("simpanDataAlat").onclick = simpanDataAlat;
+    document.getElementById("backFromDataDiri").onclick = () => { playSound(); backToControl(); };
+    document.getElementById("backFromDataAlat").onclick = () => { playSound(); showDataDiri(); };
+    unlockBodyScroll();
+    resetAllState();
+    initDatePicker();
+    document.getElementById("showCalendarBtn")?.addEventListener("click", showCalendar);
+    isDataSent = localStorage.getItem("isDataSent") === "true";
+    document.getElementById("infoKirimStatus").innerText = isDataSent ? "Sudah" : "Belum";
+};
+</script>
+</body>
+</html>
